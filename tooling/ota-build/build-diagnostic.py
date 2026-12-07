@@ -15,6 +15,11 @@ tres investigacoes abertas e grava direto no pendrive, sem tar.
 3. CONTEXTO:
    - Mount info, df do pendrive, lista de /data/data/ raiz.
 
+4. CRASH NATIVO (SIGSEGV na retomada do LP0, MAPA §17.21):
+   - /data/tombstones/ - nome do processo + backtrace de cada crash (10 slots)
+   - /data/system/dropbox/ e /data/anr/ - historico de crash/ANR do framework
+   - ls -la dos tombstones, pra cruzar o horario com o PowerLog.dat
+
 Zero escrita em /system. Zero risco. Rapido (~3 min no carro).
 
 Saida: /mnt/usbdrive1/diag-0040/<timestamp>/ com arvore navegavel.
@@ -82,7 +87,7 @@ def _updater_script(rom_type: str) -> str:
         "set_progress(0.000000);",
         'package_extract_file("busybox", "/tmp/busybox");',
         'set_perm(0, 0, 0755, "/tmp/busybox");',
-        sh(f"{BB} mkdir -p {OUT}/autook {OUT}/dalauncher {OUT}/properties {OUT}/context"),
+        sh(f"{BB} mkdir -p {OUT}/autook {OUT}/dalauncher {OUT}/properties {OUT}/context {OUT}/crash"),
     ]
     out.extend(ts("DIAG START"))
     out.extend([
@@ -114,6 +119,16 @@ def _updater_script(rom_type: str) -> str:
     out.extend([
         sh(f"{BB} cp -rL /data/property/ {OUT}/properties/property/ 2>>{LOG}; {BB} echo cp-prop-exit=$? >> {LOG}"),
         sh(f"{BB} cp -L /data/system/packages.xml {OUT}/context/packages.xml 2>>{LOG}"),
+    ])
+
+    out.append("set_progress(0.850000);")
+    out.extend(ts("COLLECT CRASH"))
+    out.extend([
+        sh(f"{BB} ls -la /data/tombstones/ > {OUT}/crash/tombstones-ls.txt 2>>{LOG}"),
+        sh(f"{BB} cp -rL /data/tombstones/ {OUT}/crash/tombstones/ 2>>{LOG}; {BB} echo cp-tombstones-exit=$? >> {LOG}"),
+        sh(f"{BB} ls -la /data/system/dropbox/ > {OUT}/crash/dropbox-ls.txt 2>>{LOG}"),
+        sh(f"{BB} cp -rL /data/system/dropbox/ {OUT}/crash/dropbox/ 2>>{LOG}; {BB} echo cp-dropbox-exit=$? >> {LOG}"),
+        sh(f"{BB} cp -rL /data/anr/ {OUT}/crash/anr/ 2>>{LOG}; {BB} echo cp-anr-exit=$? >> {LOG}"),
     ])
 
     out.append("set_progress(0.900000);")

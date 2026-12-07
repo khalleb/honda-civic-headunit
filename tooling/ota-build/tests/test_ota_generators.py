@@ -119,6 +119,19 @@ class OperacoesEspecificas(unittest.TestCase):
         with self.assertRaises(ValueError):
             mod._updater_script("0040", "nao-existe")
 
+    def test_diagnostic_copia_tombstones_dropbox_e_anr_antes_do_sync_final(self):
+        # Os tombstones são a única fonte do processo que cai no SIGSEGV do
+        # MAPA §17.21; copiados depois do sync, podem não chegar ao pendrive.
+        script = _updater_script_de("build-diagnostic.py")
+        sync_final = script.rindex("/tmp/busybox sync")
+        for origem in ("/data/tombstones/", "/data/system/dropbox/", "/data/anr/"):
+            copia = re.search(
+                rf"cp -rL {re.escape(origem)} /mnt/usbdrive1/diag-0040/\w+/crash/", script
+            )
+            self.assertIsNotNone(copia, origem)
+            self.assertLess(copia.start(), sync_final, origem)
+        self.assertRegex(script, r"ls -la /data/tombstones/ > \S+/crash/tombstones-ls\.txt")
+
 
 if __name__ == "__main__":
     unittest.main()
