@@ -337,7 +337,7 @@ Se um dia a janela de teste do carro voltar a ser confortável (pós-garantia, h
 
 ## 7. Known limits — não investigado
 
-- **RE nativa das libs da câmera** — bloqueada. Não temos dump raw da partição onde moram as `.so` (`libcameraapservice.so`, `libcamera_metadata.so` do Mitsubishi, etc.). Depende do deploy do `output-dump-raw/20261030T115127Z/` no carro (§3.3 do MAPA; MTD + SDA incluídos).
+- **RE nativa das libs da câmera**: não feita, mas não está mais bloqueada. As libs estão nos dumps raw: `libcamapsv_jni.so` em `cap.img` (`/system/vendor/lib`) e `libcameraservice.so`, `libcamera_client.so`, `libcamera_metadata.so`, `libnvmm_camera.so` e `libnvcamerahdr.so` em `app.img` (`/system/lib`). Nenhuma `libcameraapservice.so` aparece nessas duas pastas. Ver MAPA §3.3 e a nota do topo do [`07-services-re.md`](07-services-re.md).
 - **V4L2 e eventos do kernel do Tegra 3** — fora de escopo, exigem acesso ao sistema vivo.
 - **CTM, BSI, Lane Watch** — mapeadas as interfaces/callbacks (§2.1, §3), mas não aprofundadas no fluxo. Fase 9 só pede o pedaço da ré; o resto fica catalogado.
 - **IAppManagerService** — tratado como choke point sem destrinchar a lógica interna (prioridade entre múltiplas Activities concorrentes). Candidato de Camada 2 futuro.

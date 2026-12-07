@@ -4,7 +4,7 @@ Static analysis from 2026-10-27, based on the dumps we already have (`tooling/ap
 
 Four services deodexed in this pass: `StrgSW`, `SystemUpdate`, `VehicleInfoManager`, `SystemInfoService`. First step (API + mechanism), not a line-by-line dive.
 
-> **Native RE is blocked with the current dumps.** `daupdater` lives in the recovery ramdisk (MTD `recovery`), which was never dumped, and **there is no `.so` in the dump** (`vendor-framework` is odexed `.jar`, not native library). So "Ghidra on `daupdater` / on the `.so`" is not doable now — it depends on dumping the recovery ramdisk and the libraries in `/system/lib` and `/system/vendor/lib`.
+> **Native RE unblocked since the 2026-11-07 dump-raw** (`~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/`, outside the repo). This note used to say `daupdater` lived in the recovery ramdisk; the dump showed it is in the **boot** ramdisk (`/sbin/daupdater`, declared in `init.vcm30t30.rc:544`), and the recovery ramdisk holds the AOSP `/sbin/recovery`. The `.so` files are in `app.img` (`/system/lib`, 252) and `cap.img` (`/system/vendor/lib`, 55), which were already in the 2026-10-17 raw dump; only the extraction was missing, because `tooling/apks-dumped/` holds APKs and `.jar` files, not native libraries. Details in MAPA §3.3.
 
 ---
 
@@ -373,7 +373,7 @@ Issue #6 of `librick/ic1101` reported that the commercial `HondaHack` binds on `
 
 - Decide which route to implement in Phase 9 (current logcat polling × `CAMERA_START`/`CAMERA_FINISH` from VideoManager × `MICU_BCM` from VehicleInfoManager × `ICameraAPServiceReverseSignalListener` from CameraAPService) — my recommendation is the 2nd (BroadcastReceiver, simpler).
 
-For native RE (`daupdater`, `.so`): need to first dump the recovery ramdisk and the libraries from `/system/lib` + `/system/vendor/lib` (a new `cp -L`/`dd` OTA). Only then Ghidra.
+For native RE (`daupdater`, `.so`), the dumps already exist (see the note at the top). The ramdisk comes out of `mtd-boot.img` with `abootimg -x`; the libraries come out of `app.img` and `cap.img` with `debugfs -R 'rdump /lib <dest>' <image>`. Then Ghidra.
 
 **Resolved on 2026-10-29:**
 - TX codes of `IAvApService` (213/214) mapped from `onTransact` with `scratchpad/extract_tx.py`

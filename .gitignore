@@ -79,6 +79,12 @@ venv/
 # Logs/dumps gerados em deploys reais na central do dono do projeto.
 # Não distribuir — podem conter dados identificadores da central.
 docs/fase7-deploy-2026-10-16/artefatos-deploy/
+# O logcat do boot traz o VIN; o kmsg traz o serial da central e BSSIDs (MAPA §15).
+docs/**/logs-carro/
+logcat.txt*
+kmsgcat.txt
+*ExceptionH16M.dat
+*PowerLog.dat
 
 # ---- Pessoal ----
 # Lista de pendências do dono, não vai pro público.

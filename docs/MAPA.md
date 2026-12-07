@@ -112,7 +112,15 @@ python3 tooling/scripts/gen-mapa.py
 | Variante / destino | `Gr070 DA+ KM NO 4DR` | logcat do boot: `getUnitInformation(SettingData:19)` |
 | Part number Mitsubishi | `NR-000YH6CEDZ-T` | logcat do boot: `getUnitInformation(SettingData:6)` |
 
-**Identificar uma safra pelo logcat (2026-12-07):** no boot, o `SystemUpdateApService` pede ao `UnitInformationManagerApService` a variante (`SettingData:19`) e o part number (`SettingData:6`); as duas respostas saem no logcat, e a `D Build:ID:` com a DA version vem segundos depois. Exemplo real: [`fase10-deploy-2026-10-29/logs-carro/logcat.txt.1`](fase10-deploy-2026-10-29/logs-carro/logcat.txt.1), linhas 3575–3581 e 5450. O `Gr070` é a pasta `Group070/` do `unitinfomanager` em `/mnt/data1` (§5.4). O part number **não** é o `ro.product.model` (`MY16ADA`): relato de outra safra que traz `NR-…-T` como model leu o logcat, não o `getprop` (caso da issue #1, AU `1.F194.44`, não verificada).
+**Identificar uma safra pelo logcat (2026-12-07):** no boot, o `SystemUpdateApService` pede ao `UnitInformationManagerApService` a variante (`SettingData:19`) e o part number (`SettingData:6`); as duas respostas saem no logcat, e a `D Build:ID:` com a DA version vem segundos depois. O `Gr070` é a pasta `Group070/` do `unitinfomanager` em `/mnt/data1` (§5.4). O part number **não** é o `ro.product.model` (`MY16ADA`): relato de outra safra que traz `NR-…-T` como model leu o logcat, não o `getprop` (caso da issue #1, AU `1.F194.44`, não verificada).
+
+Exemplo real, do boot de 2026-10-29 (linhas 3579, 3583 e 5450 do `logcat.txt.1` guardado em `~/backup-honda-civic-g10/pendrive-fase10.1-install-2026-10-29/`; o arquivo cru fica fora do repo porque traz o VIN, §15):
+
+```
+I UnitInformationManagerApService: UnitInformationManagerApService$11.getUnitInformation(16008):CALL: IN:data =  SettingData:19,Gr070 DA+ KM NO 4DR, OUT:result = 0
+I UnitInformationManagerApService: UnitInformationManagerApService$11.getUnitInformation(16008):CALL: IN:data =  SettingData:6,NR-000YH6CEDZ-T, OUT:result = 0
+D Build:ID: 1.F187.16
+```
 
 **Combo de cold boot (manual):**
 Virar a chave do carro **NÃO** faz cold boot (sai do suspend). Para cold boot:
@@ -153,15 +161,18 @@ Fonte: `kernel cmdline` `mtdparts=tegra-nor:...`
 | whole_device | 0K | 64 MB | — | Acesso total ao NOR |
 | recovery | 4864K | 8 MB | `/recovery` | Imagem do recovery mode |
 | boot | 13056K | 8 MB | `/boot` | **Contém ramdisk + init.rc + kernel** 🎯 |
-| USP | 21504K | 2 MB | `/USP` | ❓ |
-| app_datas | 23552K | 2 MB | `/app_datas` | ❓ |
-| app_datas_ex | 25600K | 256 KB | `/app_datas_ex` | ❓ |
-| kpanic | 61440K | 3 MB | `/kpanic` | Kernel panic log |
-| misc | 59392K | 2 MB | `/misc` | Flags boot/recovery |
+| USP | 21504K | 2 MB | `/USP` | ❓ Vazia no dump 2026-11-07 (tudo `0xFF`) |
+| app_datas | 23552K | 2 MB | `/app_datas` | ❓ ~59 KB em uso no dump 2026-11-07, formato não identificado |
+| app_datas_ex | 25600K | 256 KB | `/app_datas_ex` | ❓ 208 bytes em uso no dump 2026-11-07 |
+| kpanic | 61440K | 3 MB | `/kpanic` | Kernel panic log. Vazia no dump 2026-11-07 (tudo `0xFF`) |
+| misc | 59392K | 2 MB | `/misc` | BCB do recovery. No dump 2026-11-07, feito de dentro do recovery, tinha `boot-recovery` e `--update_package=/mnt/usbdrive1/0040/SwUpdate.mdt` |
 
-**IMPORTANTE:** `init.rc` **NÃO está em `/system/etc/init.rc`** (ao contrário do Android padrão). Ele mora no **ramdisk da partição `/boot` (MTD)**. Para extrair: `build-dump-raw.py` (2026-10-30) dumpa `recovery`, `boot` e `whole_device` do MTD via `/dev/block/mtdblockN` (índice resolvido do `/proc/mtd`), gerando `mtd-{nome}.img.gz` no pendrive. **Deploy executado 2026-11-07**, dumps em `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/` (8 arquivos .img.gz, 413 MB, SHA256SUMS ao lado). Descompactar o ramdisk depois com `abootimg -x boot.img`.
+**IMPORTANTE:** `init.rc` **NÃO está em `/system/etc/init.rc`** (ao contrário do Android padrão). Ele mora no **ramdisk da partição `/boot` (MTD)**, junto com o `init.vcm30t30.rc` (confirmado no dump 2026-11-07). Para extrair: `build-dump-raw.py` (2026-10-30) dumpa `recovery`, `boot` e `whole_device` do MTD via `/dev/block/mtdblockN` (índice resolvido do `/proc/mtd`), gerando `mtd-{nome}.img.gz` no pendrive. **Deploy executado 2026-11-07**, dumps em `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/` (8 arquivos .img.gz, 409 MiB, SHA256SUMS ao lado). Descompactar o ramdisk depois com `abootimg -x boot.img`.
 
-**4 partições MTD descobertas no `/proc/mtd` do dump 2026-11-07** mas ainda não dumpadas (não eram alvo do `build-dump-raw.py`; ficam pra próxima rodada se houver necessidade): `USP` (2 MB, "Updater Support Partition"?), `app_datas` (2 MB) + `app_datas_ex` (256 KB) — persistência de app?, `misc` (2 MB) — padrão Android pra flags boot/recovery, `kpanic` (3 MB) — crash log do kernel.
+**O que o dump MTD de 2026-11-07 mostrou:**
+- O `mtd-whole_device.img` tem os 64 MB do NOR. `boot` e `recovery` batem byte a byte com o trecho do `whole_device` no offset da tabela, então USP, app_datas, app_datas_ex, misc e kpanic também estão no dump. Para recortar uma: `dd if=mtd-whole_device.img bs=1K skip=<offset> count=<tamanho em KB>`.
+- O `daupdater` está no ramdisk do **boot**, não no do recovery: `/sbin/daupdater` (177.768 bytes), declarado em `init.vcm30t30.rc:544` como `service daupdater /sbin/daupdater` (`class main`, `oneshot`, `disabled`). Nenhum `.rc` do ramdisk dá `start daupdater`; quem liga o serviço ainda não foi achado.
+- O ramdisk do **recovery** tem o recovery AOSP: `/sbin/recovery`, `/res/keys` (chave contra a qual o `SwUpdate.mdt` é verificado), `/sbin/logcat_recovery` e `/sbin/logrotate_recovery`.
 
 ### 3.4 USB
 
@@ -977,10 +988,14 @@ Carro: Pendrive na porta frontal USB
 Carro: AUDIO 5s + "Quer reiniciar?" → confirmar
    │
    ▼
-Reboot cold → Recovery Mode (daupdater scaneia pendrive)
+Reboot cold → boot normal (~2 min em 2026-11-07, pelo PowerLog)
    │
-   ├─ daupdater lê /mnt/usbdrive1/<rom_type>/SwUpdate.mdt
-   ├─ Verifica signature contra testkey (whitelist)
+   ├─ /sbin/daupdater (ramdisk do boot, §3.3) acha SwUpdate2.txt + /mnt/usbdrive1/<rom_type>/SwUpdate.mdt
+   │
+   ▼
+Recovery Mode (/sbin/recovery do ramdisk do recovery; misc com --update_package=/mnt/usbdrive1/0040/SwUpdate.mdt)
+   │
+   ├─ Verifica signature contra /res/keys (aceita a testkey)
    ├─ Executa updater-script (edify):
    │     ├─ mount /system
    │     ├─ package_extract_dir/file (nosso overlay)
@@ -1093,6 +1108,11 @@ dispara `ACTION_ALARM_HEALTHCHECK` a cada 60s → mesmo efeito (forceRestart).
 | Externo (Google Drive privado) | `honda-civic-g10-backup-2026-10-17.tar.gz` (269 MB, sha256 `3dbc1994...`) |
 | Error History do bug LP0 (câmera de ré) | `~/backup-honda-civic-g10/error-history-2026-10-17-camera-ride-bug/` (4.5 MB) |
 | Pendrive HONDA_OTA de 2026-10-20 (logcat/kmsg/exception da central depois do v0.5.4 + logs do install) | `~/backup-honda-civic-g10/pendrive-honda-ota-2026-10-20/` (3.6 MB, `SHA256SUMS`) |
+| Pendrive da Fase 10 de 2026-10-29 (restore, install e install da 10.1) | `~/backup-honda-civic-g10/pendrive-fase10-restore-2026-10-29/`, `pendrive-fase10-install-2026-10-29/` e `pendrive-fase10.1-install-2026-10-29/` (`SHA256SUMS.txt` em cada) |
+| dump raw APP/CAP/MITSU/SDA/SDA2 + MTD boot/recovery/whole_device | `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/*.img.gz` (8 arquivos, 409 MiB, `SHA256SUMS`) |
+| Logs do pendrive de 2026-11-07 (`ExceptionH16M.dat` e `PowerLog.dat` de 03/11 a 07/11, base do §17.21) | `~/backup-honda-civic-g10/dump-raw-2026-11-07/logs-carro/` |
+
+**Log cru do carro não entra no repo.** O logcat do boot traz o VIN (`NavigationApService ... onNotifyVinCode` e `UnitInformationManagerApService.setUserSetting` com `SettingData:44,<VIN>`), e o kmsg traz o `androidboot.serialno` da central e os BSSIDs do Wi-Fi. O `.gitignore` bloqueia `logcat.txt*`, `kmsgcat.txt`, `*ExceptionH16M.dat`, `*PowerLog.dat` e `docs/**/logs-carro/`. Para citar um log num doc, copie só as linhas que interessam, sem VIN, serial nem MAC (exemplo no §2).
 
 ---
 
@@ -1429,22 +1449,40 @@ sudo tooling/scripts/prepare-pendrive-disable-adb.sh /dev/sda
 ```
 O mesmo builder (`build-enable-adb.py --mode host`) grava `persist.sys.usb1_mode=host`, com gate `DISABLE-ADB.OK/.FAIL`. Mantém os mesmos invariantes do updater-script (loop break, sem assert/abort, set_perm só em /tmp). Alternativa manual: apagar `/data/property/persist.sys.usb1_mode` via ADB.
 
-**Gate `ENABLE-ADB.OK/.FAIL`** (ou `DISABLE-ADB.OK/.FAIL` no modo host) gravado no pendrive confirma que o arquivo foi gravado e lido de volta com o valor certo. Sem `assert`/`abort` no updater-script (§17.17/§17.18), passa pelos invariantes de todos os geradores. **Deploy liberado a partir de 2026-11-05** (semana estável pós-Fase 10 concluída). A fila de prioridade pra próxima ida ao carro virou **enable-adb → Chainfire SR1 su swap → investigar SIGSEGV via `adb logcat`** (ver §17.21).
+**Gate `ENABLE-ADB.OK/.FAIL`** (ou `DISABLE-ADB.OK/.FAIL` no modo host) gravado no pendrive confirma que o arquivo foi gravado e lido de volta com o valor certo. Sem `assert`/`abort` no updater-script (§17.17/§17.18), passa pelos invariantes de todos os geradores. **Deploy liberado a partir de 2026-11-05** (semana estável pós-Fase 10 concluída). A fila de prioridade pra próxima ida ao carro virou **enable-adb → Chainfire SR1 su swap → ler os tombstones do SIGSEGV** (ver §17.21).
 
-### 17.21 ⏳ Pattern SIGSEGV code=2 @ 0x*4e8 em `Binder_1` — a investigar com ADB (2026-11-07) 🆕
+### 17.21 ⏳ SIGSEGV em `Binder_1` no instante em que a central liga (2026-11-07, análise refeita em 2026-12-07) 🆕
 
-**Observado:** no `ExceptionH16M.dat` capturado em 2026-11-07 (semana estável pós-Fase 10, 5 dias de log acumulado), **8 crashes `libc: Fatal signal 11 (SIGSEGV)` em threads `Binder_1`** entre 04 e 06/11. PIDs distintos (28340, 5201, 14401, 24211, 2306, 15414, 25255, 2717) — processos diferentes, não é um service crashando repetido. Padrão:
-- 2 crashes `code=1` (SEGV_MAPERR @ `0x00000000` — null pointer deref)
-- 5 crashes `code=2` (SEGV_ACCERR) terminando em offset fixo `0x4e8` (`41e3c4e8`, `41abf4e8`, `408e24e8`, `40c924e8`, `40ef04e8`) — mesmo field de alguma estrutura comum
-- 1 crash `code=2` em `0x4058b560` (variação)
+**Os 8 SIGSEGV do `ExceptionH16M.dat` de 07/11 caem todos na retomada do LP0.** O arquivo cobre 03/11 18:12 → 07/11 10:00 (3,66 dias) e tem 8 `libc: Fatal signal 11 (SIGSEGV)` em threads `Binder_1`, entre 04 e 06/11. Cada um vem até 0,1 s depois da primeira linha que aparece após 1 a 20 horas sem log (com a central ligada, o RILD loga a cada 5 s), e o `PowerLog.dat` do mesmo pendrive marca ligar (`,1`) de 0,2 a 1,1 s depois de cada crash. Virar a chave sai do LP0 (§13.2). Na janela a central ligou 19 vezes e 8 tiveram crash. Fonte: `~/backup-honda-civic-g10/dump-raw-2026-11-07/logs-carro/` (§15).
 
-**Hipótese inicial:** alguma estrutura compartilhada no framework Mitsubishi tem um field opcional que é `null` em certos estados; multiplos services derefenciam esse field via Binder sem checar. O offset `4e8` constante diz que é a mesma field em todos.
+| Crash | Endereço e `code` | Ligar no PowerLog | Sem log antes |
+|---|---|---|---|
+| 04/11 07:32:00.253 | `0x00000000`, 1 | 07:32:01 | 10 h 44 min |
+| 04/11 12:24:34.970 | `0x41e3c4e8`, 2 | 12:24:36 | 2 h 30 min |
+| 04/11 18:06:10.554 | `0x00000000`, 1 | 18:06:11 | 4 h 34 min |
+| 05/11 18:05:55.364 | `0x41abf4e8`, 2 | 18:05:56 | 20 h 29 min |
+| 06/11 07:35:55.309 | `0x408e24e8`, 2 | 07:35:56 | 10 h 44 min |
+| 06/11 13:31:47.938 | `0x40c924e8`, 2 | 13:31:49 | 1 h 13 min |
+| 06/11 19:10:10.453 | `0x40ef04e8`, 2 | 19:10:11 | 1 h 52 min |
+| 06/11 22:31:58.766 | `0x4058b560`, 2 | 22:31:59 | 2 h 09 min |
 
-**Contexto imediato antes dos crashes:** `RILD dlopen libril-icera.so not found` (6 de 8), `DispComDMeter ioctl error` (3 de 8), `WiredAccessoryManager: No state change` (2 de 8). Correlação não conclusiva — esses erros são rotina de qualquer sessão. **Não há evidência de regressão da Fase 10** (DaLauncher aparece só 2× em 5 dias de log), mas o arquivo anterior (`20261029_112719ExceptionH16M.dat`, 52 KB, do dia 29/10) só cobre 1 minuto de boot — amostra insuficiente pra baseline comparativo.
+As linhas de `RILD`, `DispComDMeter` e `WiredAccessoryManager` em volta dos crashes não são contexto: a de RILD é a última antes de a central dormir, horas antes, e as outras duas aparecem em 18 das 19 ligações, com ou sem crash (a exceção é o boot depois do recovery do dump).
 
-**Impacto:** nenhum na UX. Android reinicia Binder sozinho, UI segue respondendo, carro funcionou OK a semana inteira, zero reboot forçado. O arquivo `H16M` tem rotação em 16 MB (sysname sugere) — crashes novos sobrescrevem antigos.
+**O que os dados não dizem:**
+- Qual processo cai. O `.dat` só guarda linhas E/F, sem nome de processo. PID diferente a cada crash não prova processos diferentes, porque um serviço que cai e é reiniciado também ganha PID novo. Provável causa (hipótese): um mesmo processo que cai em parte das retomadas.
+- Que seja campo null. `code=2` (SEGV_ACCERR) é página mapeada com acesso negado, como escrita em página só-leitura; ler campo de ponteiro null daria `code=1` em `0x000004e8`. Os 12 bits finais iguais (`4e8`) com bases diferentes indicam o mesmo deslocamento dentro de um mapeamento alinhado à página, como a mesma `.so` carregada em endereço diferente a cada vez. Os 2 `code=1` em `0x0` podem ser outro defeito.
 
-**Investigação acionável:** depende do `enable-adb` deployado (§17.20). Com ADB: `adb logcat -b events -b crash -v threadtime` durante 1-2 sessões de uso normal pra pegar o tombstone completo (`/data/tombstones/`) com stack trace do Binder, aí dá pra isolar qual service está crashando e abrir issue específica (ou aceitar como bug pré-existente do framework).
+**Fase 10 e AutoOk:** a retomada não passa pela `OpeningDivideActivity` (§13.2), que é o que a Fase 10 mudou. Passa pelo `HmiServiceReceiver` do AutoOk (§13.5), então o AutoOk não fica descartado até o tombstone dizer o processo. Antes da Fase 10 não há base para comparar. O log mais longo é o de 17/10 (`error-history-2026-10-17-camera-ride-bug`, 73 min, 3 ligações e nenhum crash nelas); ele tem 1 SIGSEGV em `Binder_1`, mas de outro tipo: PID 209 (daemon nativo, que cai junto com a thread `crmtouchserver`), `code=1` em `0x10` e `0x50`, 54 s depois de desligar. Os logs de 20/10 e 29/10 cobrem de 3 a 4 min cada.
+
+**Também no arquivo:** 3 `SIGPIPE` em processos `logcat`, de 3 a 61 s antes de desligar. É escrita em pipe sem leitor, não crash de código nativo.
+
+**Impacto:** nenhum visível. O SIGSEGV derruba o processo inteiro, não só a thread; se for serviço persistente, o Android sobe de novo. A semana rodou sem reboot forçado, com UI, CarPlay, navegação e câmera de ré funcionando.
+
+**Próximo passo: ler os tombstones.** O `debuggerd` está em `/system/bin` e grava `/data/tombstones/tombstone_00..09` com o nome do processo e o backtrace de cada crash nativo (o deep-scan de 17/10 achou os 10). O tombstone fica gravado e não depende de estar conectado no primeiro segundo da retomada, quando o crash acontece; o `adb logcat -b crash` do plano anterior não existe no Android 4.2. Duas rotas:
+1. `adb pull /data/tombstones/` depois do `enable-adb` (§17.20).
+2. Copiar `/data/tombstones/` no `build-deep-scan.py`, que já copia `/data/anr/` e roda sem ADB. É mudança de gerador, então entra com teste.
+
+Só cabem 10 tombstones e cada retomada com crash gera um, então puxar logo depois de alguns dias de uso.
 
 ---
 
@@ -1479,7 +1517,8 @@ O mesmo builder (`build-enable-adb.py --mode host`) grava `persist.sys.usb1_mode
 | 2026-10-27 | Varredura do GitHub (33 repos) + achado KingoSU no nosso `su` | [`raio-x/08-github-landscape-2026-10-27.md`](raio-x/08-github-landscape-2026-10-27.md). O `/system/xbin/su` instalado é **KingoSU**, não SuperSU — confirmado por `strings` e pelo SHA bater com o AUDIT do [`joshfng/root-honda`](https://github.com/joshfng/root-honda). Dispara broadcast `com.kingouser.com/.NativeAccessReceiver` a cada chamada (no-op, mas público). Troca pelo `su` Chainfire SR1 pendente para o próximo rebuild do AutoOk (§10.2). TX codes + IDs B-CAN do Mitsubishi resolvidos via [`alexpotv/Clusters`](https://github.com/alexpotv/Clusters) — fecha a lacuna da RE §3/§4. Issue #29 do ic1101 confirma CR-V China (`1.F198.60`) como mesma família. `commaai/opendbc` tem o Civic Touring 2016 / Hatchback EX 2017 como fonte canônica de CAN (mesma base que o Clusters usa). | pendente |
 | 2026-10-29 | 🎯 **Fase 10 deployada no carro — aviso removido para sempre.** | §2.1 (validação do rollback, no-op bytes idênticos) e §2.2 (install Fase 10) passaram todos os gates. Logs no `~/backup-honda-civic-g10/pendrive-fase10-{restore,install}-2026-10-29/`. Aviso de abertura não aparece mais. CarPlay projeta, navegação funciona, zero crash. **Caminho Eco acordado pela 1ª vez neste carro** (§17.19) — tela "-eco-" por ~6 s em cada boot. Mesma sessão: Fase 10.1 preparada — segundo patch smali reduzindo `startNoOperationTimer` de 5000 ms para 500 ms. Pacote `output-dalauncher-fase10/20261029T134614Z/` (SHA `f571af75…`, APK `65481d45…`, md5 pós-deploy = `655c01a3b17fe20b23c70114e1e0dae7`). Updater-script bit-por-bit igual ao da v1; só o APK mudou. Doc completo em [`fase10-deploy-2026-10-29/README.md`](fase10-deploy-2026-10-29/README.md). | pendente (Fase 10.1 a aplicar) |
 | 2026-10-31 | RE Camada 2 da câmera (Camera.apk + CameraAPService.apk + CameraAPServiceLib.jar) | Deodex dos 3 artefatos. `ICameraAPService` com 164 transações, 12 listeners register/unregister. Descoberta-chave: **não existe broadcast `ENTER_REAR_WIDE_CAMERA`** — só `EXIT_*`; a entrada em ré é sinalizada por 2 canais paralelos (AIDL `ICameraAPServiceReverseSignalListener.onNotifyReverseSignalStatus` **e** `IAppManagerService.startActivity(RearWideCameraDisplayActivity, 4)` via window manager Honda, não `Context.startActivity`). `VEHICLE_RW` é `signatureOrSystem` definida em `VehicleRW.apk` → AutoOk em `/system/app/` é elegível sem resign Mitsubishi. `ReverseStateWatcher` interno do service orquestra tudo via `IVehicleCanInformationForCameraApServiceListener`. Veredito: Fase 9 (AutoOk sem logcat polling pra ré) fica em suspenso — Opção B (receiver) não cobre o enter; Opção A (AIDL bind) é viável mas custo real (classpath AIDL, lifecycle de bind, perde o teste puro JVM); carro funciona OK com logcat polling, não urgente. Doc [`raio-x/09-camera-re.md`](raio-x/09-camera-re.md). | pendente |
-| 2026-11-07 | 🎯 **Semana estável Fase 10 confirmada + dump-raw bootable completo** | Fase 10 estável por 9 dias (29/10 → 07/11). Zero reboot forçado, UI responsiva, CarPlay/navi/câmera de ré funcionando. Dump-raw deployado no carro (27 min no recovery): **APP, CAP, MITSU, SDA, SDA2** (eMMC) + **MTD recovery, boot, whole_device** — 8 `.img.gz` totalizando 413 MB em `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/` (com SHA256SUMS). Primeira vez SDA/SDA2 + MTD foram dumpados. Destrava **RE nativa do `daupdater` + `.so`s + ramdisk do boot + recovery pelo Ghidra** (bloqueio §19.1 do raio-x). `/proc/mtd` revelou 4 partições MTD não mapeadas (USP, app_datas, app_datas_ex, kpanic, misc) adicionadas ao §3.3. `ExceptionH16M.dat` de 5 dias (1.7 MB) revelou 8 crashes SIGSEGV em `Binder_1` com pattern @ offset `0x4e8` — **novo bug §17.21 pra investigar com ADB** (hipótese: field compartilhado no framework Mitsubishi). | pendente |
+| 2026-11-07 | 🎯 **Semana estável Fase 10 confirmada + dump-raw bootable completo** | Fase 10 estável por 9 dias (29/10 → 07/11). Zero reboot forçado, UI responsiva, CarPlay/navi/câmera de ré funcionando. Dump-raw deployado no carro (27 min no recovery): **APP, CAP, MITSU, SDA, SDA2** (eMMC) + **MTD recovery, boot, whole_device** — 8 `.img.gz` totalizando 409 MiB em `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/` (com SHA256SUMS). Primeira vez SDA/SDA2 + MTD foram dumpados. Destrava **RE nativa do `daupdater` (ramdisk do boot) e do recovery pelo Ghidra**; as `.so` de `/system/lib` e `/system/vendor/lib` já estavam no `app.img`/`cap.img` de 2026-10-17 (bloqueio descrito em [`raio-x/07-services-re.md`](raio-x/07-services-re.md)). O `whole_device` cobre o NOR inteiro, então USP, app_datas, app_datas_ex, misc e kpanic também ficaram no dump (§3.3). `ExceptionH16M.dat` de 3,66 dias (1.7 MB) revelou 8 SIGSEGV em `Binder_1`, todos no instante em que a central liga — **novo bug §17.21**. | pendente |
+| 2026-12-07 | Revisão do registro de 2026-11-07 | §17.21 refeito com o `PowerLog.dat`: os 8 SIGSEGV caem na retomada do LP0 (8 de 19 ligações); saíram "processos diferentes" e "campo null", que os dados não sustentam. §3.3 corrigido: o `daupdater` está no ramdisk do boot, não do recovery, e o `whole_device` contém as 5 partições MTD que pareciam não dumpadas; `misc` guarda o BCB do recovery. Log cru do carro fica fora do repo porque traz o VIN (§15, `.gitignore`). raio-x 07 e 09 atualizados. | pendente |
 
 ---
 
@@ -1533,6 +1572,8 @@ O mesmo builder (`build-enable-adb.py --mode host`) grava `persist.sys.usb1_mode
 - `~/backup-honda-civic-g10/debug.keystore.bak` — Keystore de assinatura
 - `~/backup-honda-civic-g10/dump-raw-2026-10-17/` — Raw bootable APP+CAP+MITSU
 - `~/backup-honda-civic-g10/deep-scan-2026-10-17/` — Deep scan extraído
+- `~/backup-honda-civic-g10/dump-raw-2026-11-07/` — Raw bootable APP+CAP+MITSU+SDA+SDA2 + MTD boot/recovery/whole_device, com os logs do pendrive daquele dia em `logs-carro/`
+- `~/backup-honda-civic-g10/pendrive-fase10{-restore,-install,.1-install}-2026-10-29/` — Logs crus do pendrive da Fase 10 (trazem o VIN, ficam fora do repo, §15)
 - `~/honda-civic-g10-backup-2026-10-17.tar.gz` — Backup externo compactado
 - `PENDENCIAS.md` — Lista de pendências (não commitada, no .gitignore)
 
@@ -1606,7 +1647,7 @@ sudo ./tooling/scripts/prepare-pendrive-rollback.sh /dev/sda
 ```bash
 python3 tooling/ota-build/build-dump-raw.py
 sudo ./tooling/scripts/prepare-pendrive-dump-raw.sh /dev/sda
-# Deploy: ~18 min no carro
+# Deploy: ~27 min no recovery (APP+CAP+MITSU+SDA+SDA2+MTD, medido em 2026-11-07)
 ```
 
 ### 20.4 Deep scan (sincroniza este MAPA)
