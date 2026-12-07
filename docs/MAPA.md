@@ -640,7 +640,7 @@ Pacotes OTA do repositório:
 - `tooling/ota-build/build-rollback.py` — remove AutoOk.apk + su (volta ao estado inicial)
 - `tooling/ota-build/build-dump-raw.py` — dump raw bootable de APP, CAP, MITSU, SDA, SDA2 (eMMC) e MTD NOR `recovery`, `boot`, `whole_device` (MTD adicionado 2026-10-30 pra desbloquear Ghidra no `daupdater` nativo e no `init.rc`; SDA + SDA2 adicionados 2026-10-29 pra capturar `/mnt/data1` com os APKs e libs reais do navi — ver §5.4 e §3.3)
 - `tooling/ota-build/build-deep-scan.py` — scan textual de todas as partições + /proc/*
-- `tooling/ota-build/build-diagnostic.py` — coleta direcionada (autook.log, SharedPrefs/dbs do DaLauncher, persist props)
+- `tooling/ota-build/build-diagnostic.py` — coleta direcionada (autook.log, SharedPrefs/dbs do DaLauncher, persist props e, desde 2026-12-07, tombstones/dropbox/anr do §17.21)
 - `tooling/ota-build/build-dalauncher-fase10.py` — install do APK patcheado da Fase 10 (§16.4, §10.3)
 - `tooling/ota-build/build-dalauncher-restore.py` — restore do DaLauncher original (rede de segurança da Fase 10)
 - `tooling/ota-build/build-enable-adb.py` — grava `persist.sys.usb1_mode=device` em `/data/property/` pra habilitar ADB via USB sem combo físico (§17.20 e `scripts/prepare-pendrive-enable-adb.sh`). Com `--mode host` gera o pacote de reversão (`scripts/prepare-pendrive-disable-adb.sh`)
@@ -709,6 +709,7 @@ Visíveis em logcat quando o boot acontece:
 - `SystemDisplayApService` — Controla display state
 - `AVPlayer` — A/V player
 - `am_proc_start`, `am_new_intent`, `am_resume_activity` — ActivityManager padrão Android
+- `/vendor/bin/crmtouchserver` — servidor nativo de touch da Mitsubishi (`TouchEvent` da `/system/vendor/lib/liblpaservice.so`), `service crmtouchserver` `class main` em `init.vcm30t30.rc:535`. Cai em cerca de metade das retomadas do LP0 e o `init` sobe de novo (§17.21)
 
 ### 11.4 Câmera de ré 🆕
 
@@ -965,12 +966,16 @@ Chave on (do suspend)
    │
    ▼
 Kernel wake
+   ├─ crmtouchserver cai em ~metade das retomadas e o init sobe de novo (§17.21)
    ├─ Services restauram estado
-   ├─ Última Activity resume
+   ├─ PowerManager emite ACTION_HMI_SERVICE_START (ExitLP0) → HmiServiceReceiver do AutoOk (§13.5)
+   ├─ DaLauncher manda am_new_intent NORMAL_STARTUP pra OpeningDivideActivity (§17.15)
    │
    ▼
-Launcher principal (sem OpeningDivideActivity, sem BOOT_COMPLETED)
+Launcher principal (sem BOOT_COMPLETED)
 ```
+
+Ordem medida em 2026-12-07 (diagnóstico + `autook.log`): crash do `crmtouchserver` 0,2 a 1,2 s antes da marca de ligar do `PowerLog.dat`, `ExitLP0` no AutoOk 1 a 2 s depois do crash, `NORMAL_STARTUP` uns 6 s depois do crash. Até 2026-12-07 este diagrama dizia "sem OpeningDivideActivity", o que contradizia o §17.15.
 
 **Importante:** Nesse fluxo **não dispara BOOT_COMPLETED**, logo AutoOk Service permanece com o estado anterior (watcher ativo da sessão passada, se não morreu). O watchdog recria se necessário.
 
@@ -1111,6 +1116,7 @@ dispara `ACTION_ALARM_HEALTHCHECK` a cada 60s → mesmo efeito (forceRestart).
 | Pendrive da Fase 10 de 2026-10-29 (restore, install e install da 10.1) | `~/backup-honda-civic-g10/pendrive-fase10-restore-2026-10-29/`, `pendrive-fase10-install-2026-10-29/` e `pendrive-fase10.1-install-2026-10-29/` (`SHA256SUMS.txt` em cada) |
 | dump raw APP/CAP/MITSU/SDA/SDA2 + MTD boot/recovery/whole_device | `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/*.img.gz` (8 arquivos, 409 MiB, `SHA256SUMS`) |
 | Logs do pendrive de 2026-11-07 (`ExceptionH16M.dat` e `PowerLog.dat` de 03/11 a 07/11, base do §17.21) | `~/backup-honda-civic-g10/dump-raw-2026-11-07/logs-carro/` |
+| Diagnóstico de 2026-12-07 (10 tombstones, dropbox, anr, `autook.log`, `ExceptionH16M.dat` e `PowerLog.dat` de 01/12 a 07/12) | `~/backup-honda-civic-g10/diag-2026-12-07/` (5.7 MB, `SHA256SUMS`) |
 
 **Log cru do carro não entra no repo.** O logcat do boot traz o VIN (`NavigationApService ... onNotifyVinCode` e `UnitInformationManagerApService.setUserSetting` com `SettingData:44,<VIN>`), e o kmsg traz o `androidboot.serialno` da central e os BSSIDs do Wi-Fi. O `.gitignore` bloqueia `logcat.txt*`, `kmsgcat.txt`, `*ExceptionH16M.dat`, `*PowerLog.dat` e `docs/**/logs-carro/`. Para citar um log num doc, copie só as linhas que interessam, sem VIN, serial nem MAC (exemplo no §2).
 
@@ -1449,40 +1455,35 @@ sudo tooling/scripts/prepare-pendrive-disable-adb.sh /dev/sda
 ```
 O mesmo builder (`build-enable-adb.py --mode host`) grava `persist.sys.usb1_mode=host`, com gate `DISABLE-ADB.OK/.FAIL`. Mantém os mesmos invariantes do updater-script (loop break, sem assert/abort, set_perm só em /tmp). Alternativa manual: apagar `/data/property/persist.sys.usb1_mode` via ADB.
 
-**Gate `ENABLE-ADB.OK/.FAIL`** (ou `DISABLE-ADB.OK/.FAIL` no modo host) gravado no pendrive confirma que o arquivo foi gravado e lido de volta com o valor certo. Sem `assert`/`abort` no updater-script (§17.17/§17.18), passa pelos invariantes de todos os geradores. **Deploy liberado a partir de 2026-11-05** (semana estável pós-Fase 10 concluída). A fila de prioridade pra próxima ida ao carro virou **enable-adb → Chainfire SR1 su swap → ler os tombstones do SIGSEGV** (ver §17.21).
+**Gate `ENABLE-ADB.OK/.FAIL`** (ou `DISABLE-ADB.OK/.FAIL` no modo host) gravado no pendrive confirma que o arquivo foi gravado e lido de volta com o valor certo. Sem `assert`/`abort` no updater-script (§17.17/§17.18), passa pelos invariantes de todos os geradores. **Deploy liberado a partir de 2026-11-05** (semana estável pós-Fase 10 concluída). A fila de prioridade pra próxima ida ao carro virou **enable-adb → Chainfire SR1 su swap** (o SIGSEGV do §17.21 foi identificado em 2026-12-07 e não pede ação).
 
-### 17.21 ⏳ SIGSEGV em `Binder_1` no instante em que a central liga (2026-11-07, análise refeita em 2026-12-07) 🆕
+### 17.21 ✓ SIGSEGV do `crmtouchserver` (Mitsubishi) na retomada do LP0: bug do firmware, não nosso (2026-11-07, causa achada em 2026-12-07) 🆕
 
-**Os 8 SIGSEGV do `ExceptionH16M.dat` de 07/11 caem todos na retomada do LP0.** O arquivo cobre 03/11 18:12 → 07/11 10:00 (3,66 dias) e tem 8 `libc: Fatal signal 11 (SIGSEGV)` em threads `Binder_1`, entre 04 e 06/11. Cada um vem até 0,1 s depois da primeira linha que aparece após 1 a 20 horas sem log (com a central ligada, o RILD loga a cada 5 s), e o `PowerLog.dat` do mesmo pendrive marca ligar (`,1`) de 0,2 a 1,1 s depois de cada crash. Virar a chave sai do LP0 (§13.2). Na janela a central ligou 19 vezes e 8 tiveram crash. Fonte: `~/backup-honda-civic-g10/dump-raw-2026-11-07/logs-carro/` (§15).
+**Quem cai é o `/vendor/bin/crmtouchserver`, o servidor nativo de touch da Mitsubishi, no primeiro segundo da retomada do LP0.** O `init` sobe de novo sozinho (`init.vcm30t30.rc:535`, `service crmtouchserver`, `class main`, sem `oneshot`), e ninguém percebeu nada no uso. Não é AutoOk nem Fase 10: o crash vem antes dos dois na retomada e já acontecia em 17/10, antes da Fase 10.
 
-| Crash | Endereço e `code` | Ligar no PowerLog | Sem log antes |
-|---|---|---|---|
-| 04/11 07:32:00.253 | `0x00000000`, 1 | 07:32:01 | 10 h 44 min |
-| 04/11 12:24:34.970 | `0x41e3c4e8`, 2 | 12:24:36 | 2 h 30 min |
-| 04/11 18:06:10.554 | `0x00000000`, 1 | 18:06:11 | 4 h 34 min |
-| 05/11 18:05:55.364 | `0x41abf4e8`, 2 | 18:05:56 | 20 h 29 min |
-| 06/11 07:35:55.309 | `0x408e24e8`, 2 | 07:35:56 | 10 h 44 min |
-| 06/11 13:31:47.938 | `0x40c924e8`, 2 | 13:31:49 | 1 h 13 min |
-| 06/11 19:10:10.453 | `0x40ef04e8`, 2 | 19:10:11 | 1 h 52 min |
-| 06/11 22:31:58.766 | `0x4058b560`, 2 | 22:31:59 | 2 h 09 min |
+**Backtrace (10 tombstones do diagnóstico de 2026-12-07, 9 deles do `crmtouchserver`):**
+- 8 com `SIGSEGV` `code=2` (SEGV_ACCERR): `ada::lpaservice::TouchEvent::loop()+30` da `/system/vendor/lib/liblpaservice.so` chama um ponteiro de função que aponta para o heap (`pc = r3`, 0x60 bytes antes do objeto em `r0`), e o heap não é executável. Por isso o endereço termina sempre em `4e8`: é o mesmo deslocamento dentro do heap, carregado em base diferente a cada vez.
+- 1 com `code=1` em `0x00000000`: `TouchEvent::loop()+42` → `release()` → `close(int)+12` chama ponteiro nulo.
+- Provável causa (hipótese, sem disassembly): a tabela de callbacks do `TouchEvent` é liberada ou zerada na transição do LP0 enquanto a `TouchEventThread` ainda roda `loop()` (use-after-free). A thread aparece com nome `Binder_1`, mas o backtrace é da `TouchEventThread`.
+- O 10º tombstone é `SIGPIPE` de um `logcat` (escrita em pipe sem leitor), sem relação.
 
-As linhas de `RILD`, `DispComDMeter` e `WiredAccessoryManager` em volta dos crashes não são contexto: a de RILD é a última antes de a central dormir, horas antes, e as outras duas aparecem em 18 das 19 ligações, com ou sem crash (a exceção é o boot depois do recovery do dump).
+**Quando acontece:** sempre na retomada do LP0, de 0,2 a 1,2 s antes da marca de ligar (`,1`) do `PowerLog.dat`, em cerca de metade das retomadas. O crash vem até 0,1 s depois da primeira linha que aparece após cada sono, seja de 1 min ou de 35 h (com a central ligada, o RILD loga a cada 5 s). As linhas de `RILD`, `DispComDMeter` e `WiredAccessoryManager` em volta não são causa: a de RILD é a última antes de a central dormir, e as outras duas aparecem em quase toda retomada, com ou sem crash.
 
-**O que os dados não dizem:**
-- Qual processo cai. O `.dat` só guarda linhas E/F, sem nome de processo. PID diferente a cada crash não prova processos diferentes, porque um serviço que cai e é reiniciado também ganha PID novo. Provável causa (hipótese): um mesmo processo que cai em parte das retomadas.
-- Que seja campo null. `code=2` (SEGV_ACCERR) é página mapeada com acesso negado, como escrita em página só-leitura; ler campo de ponteiro null daria `code=1` em `0x000004e8`. Os 12 bits finais iguais (`4e8`) com bases diferentes indicam o mesmo deslocamento dentro de um mapeamento alinhado à página, como a mesma `.so` carregada em endereço diferente a cada vez. Os 2 `code=1` em `0x0` podem ser outro defeito.
+| Período (pendrive) | Ligações | Com crash | `code=2` @ `*4e8` | `code=1` @ `0x0` | Outro |
+|---|---|---|---|---|---|
+| 03/11 → 07/11 (`dump-raw-2026-11-07/logs-carro/`) | 19 | 8 | 5 | 2 | 1 (`code=2` @ `0x4058b560`) |
+| 01/12 → 07/12 (`diag-2026-12-07/`) | 23 | 11 | 10 | 1 | — |
 
-**Fase 10 e AutoOk:** a retomada não passa pela `OpeningDivideActivity` (§13.2), que é o que a Fase 10 mudou. Passa pelo `HmiServiceReceiver` do AutoOk (§13.5), então o AutoOk não fica descartado até o tombstone dizer o processo. Antes da Fase 10 não há base para comparar. O log mais longo é o de 17/10 (`error-history-2026-10-17-camera-ride-bug`, 73 min, 3 ligações e nenhum crash nelas); ele tem 1 SIGSEGV em `Binder_1`, mas de outro tipo: PID 209 (daemon nativo, que cai junto com a thread `crmtouchserver`), `code=1` em `0x10` e `0x50`, 54 s depois de desligar. Os logs de 20/10 e 29/10 cobrem de 3 a 4 min cada.
+**Por que não é AutoOk nem Fase 10:**
+- Ordem: o AutoOk registra o `FORCE_RESTART source=hmi_broadcast cause=ExitLP0` 1 a 2 s **depois** do crash (07/12: crash às 07:33:42.950, AutoOk às 07:33:44; 06/12: 18:09:47.634 e 18:09:49). A `OpeningDivideActivity` (a tela que a Fase 10 mudou) só recebe o `NORMAL_STARTUP` uns 6 s depois do crash (§17.15).
+- Já existia: o `error-history-2026-10-17-camera-ride-bug`, antes da Fase 10 e do `HmiServiceReceiver` (v0.4.0), tem o PID 209 caindo com as threads `crmtouchserver` e `Binder_1` (`code=1` em `0x10`/`0x50`), 54 s depois de desligar.
+- O tap do AutoOk vai pelo `input tap` (injeção no `InputDispatcher` do `system_server`), não pelo `crmtouchserver`.
 
-**Também no arquivo:** 3 `SIGPIPE` em processos `logcat`, de 3 a 61 s antes de desligar. É escrita em pipe sem leitor, não crash de código nativo.
+**Também nos arquivos:** `SIGPIPE` em processos `logcat` perto de desligar ou religar (3 em novembro, 3 em dezembro). Um deles, em 06/12 às 18:09:49.930, cai no mesmo segundo do `FORCE_RESTART` do AutoOk. É escrita em pipe sem leitor, não crash de código nativo.
 
-**Impacto:** nenhum visível. O SIGSEGV derruba o processo inteiro, não só a thread; se for serviço persistente, o Android sobe de novo. A semana rodou sem reboot forçado, com UI, CarPlay, navegação e câmera de ré funcionando.
+**Impacto e decisão:** nenhum efeito visível e o `init` reinicia o serviço. É bug do firmware da Mitsubishi; consertar exigiria patch na `liblpaservice.so`, sem ganho para o uso. Fica registrado, sem ação. Se o touch travar logo depois de virar a chave, o primeiro suspeito é este.
 
-**Próximo passo: ler os tombstones.** O `debuggerd` está em `/system/bin` e grava `/data/tombstones/tombstone_00..09` com o nome do processo e o backtrace de cada crash nativo (o deep-scan de 17/10 achou os 10). O tombstone fica gravado e não depende de estar conectado no primeiro segundo da retomada, quando o crash acontece; o `adb logcat -b crash` do plano anterior não existe no Android 4.2. Duas rotas:
-1. `adb pull /data/tombstones/` depois do `enable-adb` (§17.20).
-2. Copiar `/data/tombstones/` no `build-deep-scan.py`, que já copia `/data/anr/` e roda sem ADB. É mudança de gerador, então entra com teste.
-
-Só cabem 10 tombstones e cada retomada com crash gera um, então puxar logo depois de alguns dias de uso.
+**Como foi achado:** o pacote de diagnóstico (`build-diagnostic.py`, sem ADB, ~3 min no carro) copia `/data/tombstones/`, `/data/system/dropbox/` e `/data/anr/` para `diag-0040/<timestamp>/crash/` desde 2026-12-07. O `ls -la` dos tombstones sai em UTC, e o `PowerLog.dat` em horário local (UTC−3). O `debuggerd` guarda só 10 tombstones, então para um crash novo é preciso puxar logo. Dados em `~/backup-honda-civic-g10/diag-2026-12-07/` (§15).
 
 ---
 
@@ -1519,6 +1520,7 @@ Só cabem 10 tombstones e cada retomada com crash gera um, então puxar logo dep
 | 2026-10-31 | RE Camada 2 da câmera (Camera.apk + CameraAPService.apk + CameraAPServiceLib.jar) | Deodex dos 3 artefatos. `ICameraAPService` com 164 transações, 12 listeners register/unregister. Descoberta-chave: **não existe broadcast `ENTER_REAR_WIDE_CAMERA`** — só `EXIT_*`; a entrada em ré é sinalizada por 2 canais paralelos (AIDL `ICameraAPServiceReverseSignalListener.onNotifyReverseSignalStatus` **e** `IAppManagerService.startActivity(RearWideCameraDisplayActivity, 4)` via window manager Honda, não `Context.startActivity`). `VEHICLE_RW` é `signatureOrSystem` definida em `VehicleRW.apk` → AutoOk em `/system/app/` é elegível sem resign Mitsubishi. `ReverseStateWatcher` interno do service orquestra tudo via `IVehicleCanInformationForCameraApServiceListener`. Veredito: Fase 9 (AutoOk sem logcat polling pra ré) fica em suspenso — Opção B (receiver) não cobre o enter; Opção A (AIDL bind) é viável mas custo real (classpath AIDL, lifecycle de bind, perde o teste puro JVM); carro funciona OK com logcat polling, não urgente. Doc [`raio-x/09-camera-re.md`](raio-x/09-camera-re.md). | pendente |
 | 2026-11-07 | 🎯 **Semana estável Fase 10 confirmada + dump-raw bootable completo** | Fase 10 estável por 9 dias (29/10 → 07/11). Zero reboot forçado, UI responsiva, CarPlay/navi/câmera de ré funcionando. Dump-raw deployado no carro (27 min no recovery): **APP, CAP, MITSU, SDA, SDA2** (eMMC) + **MTD recovery, boot, whole_device** — 8 `.img.gz` totalizando 409 MiB em `~/backup-honda-civic-g10/dump-raw-2026-11-07/dumps/` (com SHA256SUMS). Primeira vez SDA/SDA2 + MTD foram dumpados. Destrava **RE nativa do `daupdater` (ramdisk do boot) e do recovery pelo Ghidra**; as `.so` de `/system/lib` e `/system/vendor/lib` já estavam no `app.img`/`cap.img` de 2026-10-17 (bloqueio descrito em [`raio-x/07-services-re.md`](raio-x/07-services-re.md)). O `whole_device` cobre o NOR inteiro, então USP, app_datas, app_datas_ex, misc e kpanic também ficaram no dump (§3.3). `ExceptionH16M.dat` de 3,66 dias (1.7 MB) revelou 8 SIGSEGV em `Binder_1`, todos no instante em que a central liga — **novo bug §17.21**. | pendente |
 | 2026-12-07 | Revisão do registro de 2026-11-07 | §17.21 refeito com o `PowerLog.dat`: os 8 SIGSEGV caem na retomada do LP0 (8 de 19 ligações); saíram "processos diferentes" e "campo null", que os dados não sustentam. §3.3 corrigido: o `daupdater` está no ramdisk do boot, não do recovery, e o `whole_device` contém as 5 partições MTD que pareciam não dumpadas; `misc` guarda o BCB do recovery. Log cru do carro fica fora do repo porque traz o VIN (§15, `.gitignore`). raio-x 07 e 09 atualizados. | pendente |
+| 2026-12-07 | Diagnóstico com tombstones (`build-diagnostic.py` + bloco `crash/`) | Rodou no carro sem erro (`cp-tombstones-exit=0`, quebra de loop OK). Os 9 SIGSEGV de 02/12 a 07/12 são do `/vendor/bin/crmtouchserver`, em `TouchEvent::loop()` e `TouchEvent::close()` da `liblpaservice.so`, na retomada do LP0 (11 de 23 retomadas). Vem antes do `ExitLP0` do AutoOk e já ocorria em 17/10: bug do firmware, sem ação (§17.21). §13.2 corrigido: a retomada manda `NORMAL_STARTUP` pra `OpeningDivideActivity`. Dados em `~/backup-honda-civic-g10/diag-2026-12-07/`. | pendente |
 
 ---
 
