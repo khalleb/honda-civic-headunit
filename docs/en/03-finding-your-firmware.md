@@ -35,6 +35,7 @@ See if your firmware was reported:
 | DA Version | Market | Rom type | Status | Source |
 |---|---|---|---|---|
 | `1.F187.16` | BR | `0040` | ✅ Deployed successfully | This project, 2026-10-16 |
+| `1.F194.44` | AU | `0040` | 🟡 AutoOk reported working, not verified | [Issue #1](https://github.com/khalleb/honda-civic-headunit/issues/1), 2026-11-14 |
 | `1.F1A5.15` | US | `1115` | ✅ EvilValet confirmed | ic1101 docs/updates.md |
 | `1.F197.70` | EU | `2250` | ⚠️ Public update file, not deployed | ic1101 docs/updates.md |
 | ...others | — | — | ❓ Not reported | — |

@@ -99,6 +99,14 @@ Um segundo patch (Fase 10.1) reduz uma tela intermediária de ecoscore de ~6 s p
 |---|---|---|---|---|
 | Honda Civic 2017 EXL | `1.F187.16` | 🇧🇷 Brasil | `0040` | ✅ AutoOk deployado 2026-10-16 · Fase 10 deployada 2026-10-29 |
 
+### 🟡 Relatado pela comunidade (não verificado)
+
+Relato de outro dono, ainda sem o log original da instalação e sem prova do aviso fechando. A Fase 10 só foi testada no `1.F187.16`.
+
+| Carro | DA Version | Mercado | Rom type | Status |
+|---|---|---|---|---|
+| Honda Civic sedan 2017 VTi-LX | `1.F194.44` | 🇦🇺 Austrália | `0040` | 🟡 AutoOk relatado funcionando 2026-11-14 ([#1](https://github.com/khalleb/honda-civic-headunit/issues/1)) · Fase 10 não testada |
+
 ### 🤷 Potencialmente compatível (não testado)
 
 Mesmo framework Mitsubishi Andromeda — provável que funcione com adaptação de 2 valores:

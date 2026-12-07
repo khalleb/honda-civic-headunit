@@ -109,6 +109,10 @@ python3 tooling/scripts/gen-mapa.py
 | Dalvik heap | start 5m, growth 48m, max 256m | `dalvik.vm.heap*` |
 | da.car_model | `TBAA` | kernel cmdline |
 | da.hwversion | `0xb` | kernel cmdline |
+| Variante / destino | `Gr070 DA+ KM NO 4DR` | logcat do boot: `getUnitInformation(SettingData:19)` |
+| Part number Mitsubishi | `NR-000YH6CEDZ-T` | logcat do boot: `getUnitInformation(SettingData:6)` |
+
+**Identificar uma safra pelo logcat (2026-12-07):** no boot, o `SystemUpdateApService` pede ao `UnitInformationManagerApService` a variante (`SettingData:19`) e o part number (`SettingData:6`); as duas respostas saem no logcat, e a `D Build:ID:` com a DA version vem segundos depois. Exemplo real: [`fase10-deploy-2026-10-29/logs-carro/logcat.txt.1`](fase10-deploy-2026-10-29/logs-carro/logcat.txt.1), linhas 3575–3581 e 5450. O `Gr070` é a pasta `Group070/` do `unitinfomanager` em `/mnt/data1` (§5.4). O part number **não** é o `ro.product.model` (`MY16ADA`): relato de outra safra que traz `NR-…-T` como model leu o logcat, não o `getprop` (caso da issue #1, AU `1.F194.44`, não verificada).
 
 **Combo de cold boot (manual):**
 Virar a chave do carro **NÃO** faz cold boot (sai do suspend). Para cold boot:
@@ -296,6 +300,10 @@ Vold.fstab tem 3 slots de pendrive (`usbdrive1`, `usbdrive2`, `usbdrive3`) para 
 ├── com.mitsubishielectric.ada.appservice.camera/   — User data
 ├── com.mitsubishielectric.ada.appservice.navigation/
 ├── com.mitsubishielectric.ada.appservice.unitinfomanager/
+│   └── Group070/                             — variantes do grupo (o `Gr070` do SettingData:19, §2)
+│       └── NR-000{GH6CEDX,RH6CED0,YH6CEDY,YH6CEDZ}-T/   — uma pasta por part number; a nossa é YH6CEDZ.
+│           Cada uma: modelinf.xml, Normal.edid, TEAA*.{cgl,ndp,glp,rgl}, <model>.act
+│           e TEAA_DSP_300080/ (parâmetros de DSP do viva-voz BT/CarPlay). Fonte: deep-scan 2026-10-17
 ├── com.mitsubishielectric.ada.framework.vehicledbmanager/
 ├── Aginglog.log                              — 59 bytes
 ├── edid.txt                                  — Monitor EDID
