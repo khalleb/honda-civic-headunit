@@ -4,7 +4,7 @@ Deploy executado em 2026-10-29 (adiado de 2026-10-27 por disponibilidade do carr
 
 ## Resultado em uma linha
 
-**O aviso de abertura desapareceu permanentemente.** O patch smali no `DaLauncher.apk` (1 instrução) força o fluxo a pular o `DisclaimerFragment` e cair direto no `EcoFragment`, que depois cede pro `CarPlayMainActivity`. CarPlay projetando, navegação funcionando, zero crash em qualquer boot. Uma Fase 10.1 preparada no mesmo dia reduz a tela Eco de ~6 s para ~1 s via segundo patch smali de 1 instrução.
+**O aviso de abertura desapareceu permanentemente.** O patch smali no `DaLauncher.apk` (1 instrução) força o fluxo a pular o `DisclaimerFragment` e cair direto no `EcoFragment`, que depois cede pro `CarPlayMainActivity`. CarPlay projetando, navegação funcionando, zero crash em qualquer boot. A Fase 10.1, aplicada no mesmo dia, reduz a tela Eco de ~6 s para ~1 s via segundo patch smali de 1 instrução.
 
 ## Timeline
 
@@ -117,7 +117,7 @@ confirmado: so EcoFragment e OpeningDivideActivity mudaram entre orig e patch
 
 ### Pacote pronto
 
-| Campo | Fase 10 (2026-10-29 10:10 BRT) | **Fase 10.1 (preparada 2026-10-29 10:46)** |
+| Campo | Fase 10 (2026-10-29 10:10 BRT) | **Fase 10.1 (preparada 10:46, aplicada 11:24 de 2026-10-29)** |
 |---|---|---|
 | Pasta OTA | `output-dalauncher-fase10/20261027T020208Z` | `output-dalauncher-fase10/20261029T134614Z` |
 | SHA-256 do `SwUpdate.mdt` | `4c31cb4d018afbfcf7fc8a48c0d10d95d489fd929e3e4d4eaf98ffbb1bc02fb0` | `f571af751dc9be6619cf33e7eb5d11268dd3f004b1c93587dd47f05d6cf3f453` |

@@ -4,7 +4,7 @@ Deploy executed on 2026-10-29 (postponed from 2026-10-27 due to car availability
 
 ## Result in one line
 
-**The opening warning is gone for good.** The 1-instruction smali patch in `DaLauncher.apk` forces the boot flow to skip the `DisclaimerFragment` and fall straight into the `EcoFragment`, which then hands off to `CarPlayMainActivity`. CarPlay projecting, navigation working, zero crashes across boots. A Phase 10.1 prepared the same day cuts the Eco screen from ~6 s down to ~1 s via a second 1-instruction smali patch.
+**The opening warning is gone for good.** The 1-instruction smali patch in `DaLauncher.apk` forces the boot flow to skip the `DisclaimerFragment` and fall straight into the `EcoFragment`, which then hands off to `CarPlayMainActivity`. CarPlay projecting, navigation working, zero crashes across boots. Phase 10.1, applied the same day, cuts the Eco screen from ~6 s down to ~1 s via a second 1-instruction smali patch.
 
 ## Timeline
 
@@ -117,7 +117,7 @@ confirmado: so EcoFragment e OpeningDivideActivity mudaram entre orig e patch
 
 ### Package ready
 
-| Field | Phase 10 (2026-10-29 10:10 BRT) | **Phase 10.1 (prepared 2026-10-29 10:46)** |
+| Field | Phase 10 (2026-10-29 10:10 BRT) | **Phase 10.1 (prepared 10:46, applied 11:24 on 2026-10-29)** |
 |---|---|---|
 | OTA folder | `output-dalauncher-fase10/20261027T020208Z` | `output-dalauncher-fase10/20261029T134614Z` |
 | `SwUpdate.mdt` SHA-256 | `4c31cb4d018afbfcf7fc8a48c0d10d95d489fd929e3e4d4eaf98ffbb1bc02fb0` | `f571af751dc9be6619cf33e7eb5d11268dd3f004b1c93587dd47f05d6cf3f453` |

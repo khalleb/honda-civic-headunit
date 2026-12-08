@@ -1,35 +1,33 @@
-# Próxima sessão — projeto concluído
+# Próxima sessão — por onde retomar
 
-**Projeto encerrado em 2026-10-16 com sucesso.** Aviso de partida da central Civic 2017 EXL BR
-(`1.F187.16`, Mitsubishi Andromeda, Android 4.2.2) é suprimido automaticamente em cada ligar do
-carro — zero interação manual.
+O projeto está concluído. Em 2026-10-16 a Fase 7 pôs o AutoOk para dispensar o aviso de partida da
+central do Civic 2017 EXL BR (`1.F187.16`, Mitsubishi, Android 4.2.2). Em 2026-10-29 a Fase 10 tirou
+o aviso do fluxo de boot com um patch no `DaLauncher.apk`, e a Fase 10.1 reduziu a tela Eco
+intermediária para ~1 s. O CarPlay projeta, a navegação funciona e a semana estável foi confirmada em
+2026-11-07.
 
-Este documento é agora um **ponto de entrada histórico**. Se você está retomando o projeto depois
-de meses, aqui estão os pontos de partida.
+**A primeira consulta é sempre o [`MAPA.md`](MAPA.md).** Ele reflete o estado real da central e é mais
+atual que qualquer outro doc. Este arquivo só aponta caminhos.
 
-## O que foi feito
+## O que está no carro
 
-- APK `AutoOk.apk` em `/system/app/` — monitora logcat, detecta Activity do Aviso, dispara tap
-  programático via `su -c "input tap 400 350"`.
-- Binário `su` ARM setuid em `/system/xbin/` — dá root permanente à central.
-- Deploy via EvilValet: pacote OTA `SwUpdate.mdt` assinado com testkey AOSP, aceito pela recovery
-  da nossa safra.
+| O quê | Onde | MAPA |
+|---|---|---|
+| `DaLauncher.apk` com 2 patches smali (Fase 10.1, md5 `655c01a3…`) | `/system/vendor/app/` | §10.3 |
+| `AutoOk.apk` v0.5.4, mantido como rede de segurança | `/system/app/` | §10.1 |
+| `su` setuid (hoje é KingoSU) | `/system/xbin/` | §10.2 |
 
-## Documentação completa
+Tudo entrou por EvilValet, com o pacote OTA `SwUpdate.mdt` assinado com a testkey AOSP, que a recovery
+da nossa safra aceita (MAPA §10.4 e §13.3).
 
-Pasta: **[`fase7-deploy-2026-10-16/`](fase7-deploy-2026-10-16/)**
+## Documentação
 
-Arquivos nessa pasta:
-
-| Arquivo | Conteúdo |
+| Onde | O que tem |
 |---|---|
-| `README.md` | Índice da fase + pontos de entrada rápidos |
-| `01-jornada-completa.md` | Narrativa cronológica das 24h de descoberta |
-| `02-descobertas-tecnicas.md` | Ficha técnica consolidada da safra BR |
-| `03-build-ota-receita.md` | Como construir pacote OTA (install + rollback) |
-| `04-apk-autook-detalhes.md` | Arquitetura, bugs, decisões do APK |
-| `05-manutencao-e-futuro.md` | Como atualizar APK, troubleshooting, rollback, roadmap |
-| `06-dumps-obtidos.md` | Catálogo dos 197MB de dumps obtidos |
+| [`MAPA.md`](MAPA.md) | Atlas da central: partições, APKs, services, nossas modificações, bugs e timeline |
+| [`fase10-deploy-2026-10-29/README.md`](fase10-deploy-2026-10-29/README.md) | Deploy da Fase 10 e da 10.1, gates e rollback |
+| [`fase7-deploy-2026-10-16/`](fase7-deploy-2026-10-16/) | Deploy do AutoOk: receita do OTA, APK, manutenção e dumps |
+| [`raio-x/`](raio-x/) | Catálogo da plataforma (AIDL, broadcasts, providers, sysprops) e RE dos services |
 
 ## Perguntas frequentes de retomada
 
@@ -37,13 +35,14 @@ Arquivos nessa pasta:
 
 → [`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Rebuild + redeploy do APK`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#rebuild--redeploy-do-apk)
 
-### "APK parou de funcionar"
+### "O aviso voltou" ou "APK parou de funcionar"
 
-→ [`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Troubleshooting`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#troubleshooting)
+→ MAPA §10.3 (confira o md5 do `DaLauncher.apk`) e
+[`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Troubleshooting`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#troubleshooting)
 
-### "Preciso remover tudo que fiz"
+### "Preciso desfazer o que fizemos"
 
-→ [`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Rollback completo`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#rollback-completo)
+São dois rollbacks diferentes (seção [Rede de segurança](#rede-de-segurança)).
 
 ### "A Honda atualizou a central e o APK sumiu"
 
@@ -55,15 +54,30 @@ Arquivos nessa pasta:
 
 ### "Preciso dos dados técnicos da central (build.props, partições, etc.)"
 
-→ [`fase7-deploy-2026-10-16/02-descobertas-tecnicas.md`](fase7-deploy-2026-10-16/02-descobertas-tecnicas.md)
+→ MAPA §1 a §9 e [`fase7-deploy-2026-10-16/02-descobertas-tecnicas.md`](fase7-deploy-2026-10-16/02-descobertas-tecnicas.md)
 
 ### "Quero fazer um dump atualizado do /system (depois de update, por exemplo)"
 
-→ [`fase7-deploy-2026-10-16/06-dumps-obtidos.md § Como re-dumpar`](fase7-deploy-2026-10-16/06-dumps-obtidos.md#como-re-dumpar)
+→ [`fase7-deploy-2026-10-16/06-dumps-obtidos.md § Como re-dumpar`](fase7-deploy-2026-10-16/06-dumps-obtidos.md#como-re-dumpar).
+Para as partições inteiras, `tooling/scripts/prepare-pendrive-dump-raw.sh`.
 
-## Credenciais técnicas finais (sumário)
+### "Quero logs ou um diagnóstico do carro"
 
-Para referência rápida:
+`sudo ./tooling/scripts/prepare-pendrive-diagnostic.sh /dev/sdX` monta o pacote que copia o log do
+AutoOk, as prefs do DaLauncher, os `persist.*` e os tombstones para o pendrive, sem mexer no
+`/system`. **Log cru do carro nunca entra no repo, porque o logcat traz o VIN.** Ele fica em
+`~/backup-honda-civic-g10/`.
+
+### "Quero ADB"
+
+→ MAPA §17.20 (pacotes `enable-adb` e `disable-adb`). Com o ADB ativo, a porta da frente fica como
+dispositivo e o CarPlay provavelmente para (não testado).
+
+### "O CarPlay sem fio parou"
+
+→ MAPA §13.6. Para a central, o adaptador é um iPhone com fio na porta da frente.
+
+## Credenciais técnicas (sumário)
 
 | Campo | Valor |
 |---|---|
@@ -78,46 +92,54 @@ Para referência rápida:
 
 ## Rede de segurança
 
-Em caso de necessidade de rollback de emergência:
+Antes de qualquer mudança no `/system`, o rollback certo tem que estar construído. São dois:
 
-```
-sudo ./tooling/scripts/prepare-pendrive-rollback.sh /dev/sdX
-```
+| Para desfazer | Comando |
+|---|---|
+| Fase 10 (volta o `DaLauncher.apk` original, o aviso reaparece) | `sudo ./tooling/scripts/prepare-pendrive-rollback.sh /dev/sdX tooling/ota-build/output-dalauncher-restore` |
+| AutoOk (remove `AutoOk.apk` e `su`, ou seja, tira o root) | `sudo ./tooling/scripts/prepare-pendrive-rollback.sh /dev/sdX` |
 
-(Esse caminho é da sessão em que o script foi criado — se não existir mais, reconstruir via
-`python3 tooling/ota-build/build-rollback.py` e carregar pendrive.)
+O script usa o build mais novo da pasta. Se a pasta do rollback do AutoOk estiver vazia, gere com
+`python3 tooling/ota-build/build-rollback.py`.
+
+No carro, o pendrive vai na porta da frente com a chave em ON. Não dê partida com o pendrive na
+porta, porque a partida corta a USB da frente por ~1 s (MAPA §13.6).
 
 ## Fases anteriores do projeto
 
 Preservadas em `docs/`:
 
-- `fase1-reconhecimento/` — primeiro reconhecimento da central (2026-10 pré-Fase 7)
-- `fase3-adb/` — tentativas (infrutíferas) de habilitar ADB via passcord
-- `fase4-analise-estatica/` — análise do HondaHack.apk e framework Mitsubishi
-- `fase5-apk/` — build do APK auto-OK (compilação, assinatura)
-- `pesquisa-rotas-sem-adb-2026-10-15.md` — varredura das 8 rotas alternativas avaliadas antes da Fase 7
-- `fase7-deploy-2026-10-16/` — ← **esta pasta, deploy final**
+- `fase1-reconhecimento/`: primeiro reconhecimento da central
+- `fase3-adb/`: tentativas (infrutíferas) de habilitar ADB via passcord
+- `fase4-analise-estatica/`: análise do HondaHack.apk e do framework Mitsubishi
+- `fase5-apk/`: build do APK auto-OK
+- `pesquisa-rotas-sem-adb-2026-10-15.md`: as 8 rotas avaliadas antes da Fase 7
+- `fase7-deploy-2026-10-16/`: deploy do AutoOk
+- `whitelist-mitsubishi-2026-10-19.md`: whitelist do AppManager (efeito cosmético)
+- `fase10-pre-planejamento-2026-10-20.md`, `fase10-decisao-rotas-2026-10-23.md`,
+  `fase10-execucao-2026-10-27.md` e `fase10-deploy-2026-10-29/`: Fase 10
 
-## Trabalhos abertos / melhorias futuras possíveis
+## Trabalhos abertos (atualizado em 2026-12-08)
 
-Ver [`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Roadmap futuro`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#roadmap-futuro). Resumo:
+**Decisões opcionais**
+- Remover o AutoOk. A Fase 10 já tira o aviso e a semana estável passou. O rollback do AutoOk também
+  remove o `su` e, com ele, o root.
+- Se o AutoOk ficar, trocar o `su` KingoSU pelo SR1 oficial no próximo rebuild. O binário já está em
+  `tooling/ota-build/bin/su`, fora do git (MAPA §10.2).
 
-**Baixo risco:**
-- Reduzir delay do tap de ~10s para ~3s
-- Logs persistentes do APK em `/sdcard/`
-- Watchdog self-check do Service
-- Multi-coord fallback
+**Nunca testado no carro**
+- O pacote `enable-adb` (MAPA §17.20).
+- Partida a frio com o adaptador do CarPlay sem fio. As sessões medidas foram volta do LP0 (MAPA §13.6).
+- `am start` das telas dos Diag APKs via `su` ([`raio-x/06-diag-apks.md`](raio-x/06-diag-apks.md)).
 
-**Médio risco:**
-- Modificar `DaLauncher.apk` para pular `DisclaimerFragment` por completo
-- Instalar SuperSU opcional
-- Xposed Framework
+**Registrado, sem ação**
+- SIGSEGV do `crmtouchserver` na volta do LP0, bug do firmware da Mitsubishi (MAPA §17.21).
+- Fase 9 (AutoOk sem polling de logcat para a ré) suspensa, porque não existe broadcast de entrada
+  da ré ([`raio-x/09-camera-re.md`](raio-x/09-camera-re.md)).
+- A página de configuração do adaptador do CarPlay saiu do ar depois da atualização de firmware de
+  2026-12-07, e não há outro caminho conhecido para mudar as opções dele (MAPA §13.6).
 
-**Alto risco:**
-- Modificar framework
-- Firmware mod customizado
-
-**Features bônus:**
-- Script zero-config pra outros donos de Civic 2017 BR
-- Interface web pra configuração
-- Rollback automatizado por combo físico
+O roadmap original de 2026-10-16 fica em
+[`fase7-deploy-2026-10-16/05-manutencao-e-futuro.md § Roadmap futuro`](fase7-deploy-2026-10-16/05-manutencao-e-futuro.md#roadmap-futuro),
+como histórico. Os itens de baixo risco entraram no AutoOk v0.2.0 e o patch do DaLauncher virou a
+Fase 10.

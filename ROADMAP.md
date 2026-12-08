@@ -51,7 +51,7 @@ O APK portador do XML da whitelist deveria estar em `/system/vendor/etc/honda/co
 
 ### ~~Fase 10 — Remover o aviso de vez (patch smali no DaLauncher)~~ ✅ **CONCLUÍDA 2026-10-29**
 
-Rota B escolhida (resign AOSP). Patches versionados em `tooling/fase10/*.patch`. Deploy §2.1 + §2.2 passaram todos os gates no carro, com md5 pós-deploy = `fc8e87f6…` confirmando o APK patcheado no lugar. Observação do deploy: a tela `EcoFragment` (caminho morto antes do patch, §17.19 do MAPA) acordou pela primeira vez e aparece por ~6 s. **Fase 10.1** preparada no mesmo dia reduz essa tela para ~1 s via segundo patch smali (`EcoFragment.smali:3094`, timer 5000 ms → 500 ms), mantendo as 4 chamadas pós-aviso (`DISCLAIMER_COMPLETE`, `setDisplayPermission`, `disclaimerDisappeared`, `setDisclaimerPassed`).
+Rota B escolhida (resign AOSP). Patches versionados em `tooling/fase10/*.patch`. Deploy §2.1 + §2.2 passaram todos os gates no carro, com md5 pós-deploy = `fc8e87f6…` confirmando o APK patcheado no lugar. Observação do deploy: a tela `EcoFragment` (caminho morto antes do patch, §17.19 do MAPA) acordou pela primeira vez e aparece por ~6 s. **Fase 10.1**, aplicada no mesmo dia, reduz essa tela para ~1 s via segundo patch smali (`EcoFragment.smali:3094`, timer 5000 ms → 500 ms), mantendo as 4 chamadas pós-aviso (`DISCLAIMER_COMPLETE`, `setDisplayPermission`, `disclaimerDisappeared`, `setDisclaimerPassed`).
 
 Pacotes finais:
 - Install (v1 aplicada): `tooling/ota-build/output-dalauncher-fase10/20261027T020208Z/` SHA `4c31cb4d…`
